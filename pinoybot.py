@@ -14,12 +14,12 @@ import sys
 from typing import List
 
 try:
-    from .features import extract_features
+    from .features import extract_features, rule_tag
 except ImportError:
     _DIR = os.path.dirname(os.path.abspath(__file__))
     if _DIR not in sys.path:
         sys.path.insert(0, _DIR)
-    from features import extract_features
+    from features import extract_features, rule_tag
 
 VALID_TAGS = {"ENG", "FIL", "OTH"}
 MODEL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "trained_model.pkl")
@@ -72,9 +72,13 @@ def tag_language(tokens: List[str]) -> List[str]:
     # 4. Convert the predictions to a list of strings ("ENG", "FIL", or "OTH")
     #    Example: tags = [str(tag) for tag in predicted]
     tags = []
-    for tag in predicted:
-        tag_str = str(tag).strip().upper()
-        tags.append(tag_str if tag_str in VALID_TAGS else "OTH")
+    for i in range(len(clean_tokens)):
+        rule_result = rule_tag(clean_tokens[i])
+        if rule_result is not None:
+            tags.append(rule_result)
+        else:
+            tag_str = str(predicted[i]).strip().upper()
+            tags.append(tag_str if tag_str in VALID_TAGS else "OTH")
 
     # 5. Return the list of tags
     #    return tags

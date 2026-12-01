@@ -7,12 +7,14 @@ from sklearn.metrics import accuracy_score, f1_score, classification_report, con
 
 from data_utils import get_splits
 from features import extract_features
+from features import rule_tag
 
 
 # Each sentence contains (word, label) pairs
 def prepare_data(sentences):
     features = []
     labels = []
+    all_words = []
 
     for sentence in sentences:
         words = [word for word, label in sentence]
@@ -20,14 +22,25 @@ def prepare_data(sentences):
         for i, (word, label) in enumerate(sentence):
             features.append(extract_features(words, i, ngrams=True, context=False))
             labels.append(label)
+            all_words.append(word)
 
-    return features, labels
+    return features, labels, all_words
+
+def apply_rules(words, predictions):
+    fixed = []
+    for word, prediction in zip(words, predictions):
+        tag = rule_tag(word)
+        if tag is not None:
+            fixed.append(tag)
+        else:
+            fixed.append(prediction)
+    return fixed
 
 
 train, val, test = get_splits()
 
-train_features, y_train = prepare_data(train)
-val_features, y_val = prepare_data(val)
+train_features, y_train, train_words = prepare_data(train)
+val_features, y_val, val_words = prepare_data(val)
 
 vectorizer = DictVectorizer()
 X_train = vectorizer.fit_transform(train_features)
@@ -42,7 +55,7 @@ best_params = {}
 for alpha in [0.1, 0.5, 1.0, 2.0, 5.0]:
     model = MultinomialNB(alpha=alpha)
     model.fit(X_train, y_train)
-    predictions = model.predict(X_val)
+    predictions = apply_rules(val_words, model.predict(X_val))
     score = f1_score(y_val, predictions, average="macro")
 
     if score > best_score:
@@ -58,7 +71,7 @@ for depth in [10, 20, 40, None]:
             max_depth=depth, min_samples_leaf=leaf_size, random_state=42
         )
         model.fit(X_train, y_train)
-        predictions = model.predict(X_val)
+        predictions = apply_rules(val_words, model.predict(X_val))
         score = f1_score(y_val, predictions, average="macro")
 
         if score > best_score:
@@ -72,7 +85,7 @@ print("Parameters:", best_params)
 print("Validation macro F1:", round(best_score, 4))
 
 # Train the selected model again using training and validation data
-all_features, all_labels = prepare_data(train + val)
+all_features, all_labels, all_words = prepare_data(train + val)
 vectorizer = DictVectorizer()
 X_all = vectorizer.fit_transform(all_features)
 
@@ -84,9 +97,9 @@ else:
 best_model.fit(X_all, all_labels)
 
 # Evaluate only once on the test set
-test_features, y_test = prepare_data(test)
+test_features, y_test, test_words = prepare_data(test)
 X_test = vectorizer.transform(test_features)
-y_pred = best_model.predict(X_test)
+y_pred = apply_rules(test_words, best_model.predict(X_test))
 
 print("\nTest accuracy:", round(accuracy_score(y_test, y_pred), 4))
 print("\nClassification report:")

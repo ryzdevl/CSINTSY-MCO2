@@ -63,10 +63,51 @@ def _neighbor_features(tokens, i):
 
     return features
 
+def rule_tag(word):
+    """Return a tag for tokens with a fixed answer, otherwise None."""
+    # hashtags and mentions @
+    if word.startswith("#") or word.startswith("@"):
+        return "OTH"
+
+    has_letter = False
+    for c in word:
+        if c.isalpha():
+            has_letter = True
+    if not has_letter:
+        return "OTH"
+
+    if "-" in word:
+        before_hyphen = word.lower().split("-")[0]
+        if before_hyphen in ("nag", "mag", "pag", "pinag", "na", "ma", "pina", "ipa", "ika"):
+            return "FIL"
+
+    return None
+
+
+def _shape_features(tokens, i):
+    """Capitalization patterns that help with names and acronyms."""
+    word = tokens[i]
+    features = {}
+
+    first = (i == 0)
+
+    features["first_in_sentence"] = first
+    # a capital letter in the middle of a sentence often means a name
+    features["capitalized_mid"] = word[:1].isupper() and not first
+    # short all-caps words are often acronyms (DLSU and EDSA for exmples)
+    features["short_all_caps"] = word.isupper() and 2 <= len(word) <= 5
+    # long all-caps words are usually just shouting (CONSTRUCTION)
+    features["long_all_caps"] = word.isupper() and len(word) > 5
+    # the word itself, (Construction, Gerrard) are remembered so no worries na here
+    features["word_" + word.lower()] = True
+
+    return features
+
 def extract_features(tokens, i, *, ngrams=True, context=True):
     """Build one feature row. Switches support validation experiments."""
     word = tokens[i]
     features = _word_features(word)
+    features.update(_shape_features(tokens, i))
 
     # Turn these groups on or off to compare their validation scores
     if ngrams:
