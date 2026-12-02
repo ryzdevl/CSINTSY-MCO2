@@ -46,6 +46,8 @@ def load_data(file_path=None):
     sentence_rows = {}
 
     # Counters for reporting problems
+    trimmed_words = 0
+    trimmed_labels = 0
     skipped_empty = 0
     skipped_bad_label = 0
 
@@ -69,6 +71,7 @@ def load_data(file_path=None):
             continue
 
         # Numbers like 67 may be read as numbers, so turn everything to text
+        trimmed_words += str(word) != str(word).strip()
         word = str(word).strip()
         if word == "":
             skipped_empty += 1
@@ -78,6 +81,7 @@ def load_data(file_path=None):
         if label is None:
             skipped_bad_label += 1
             continue
+        trimmed_labels += str(label) != str(label).strip()
         label = str(label).strip().upper()
         if label not in VALID_LABELS:
             skipped_bad_label += 1
@@ -92,6 +96,7 @@ def load_data(file_path=None):
         sentence_rows[sentence_id].append((word_id, word, label))
 
     workbook.close()
+    print("Cells with surrounding whitespace:", trimmed_words, "words,", trimmed_labels, "labels")
 
     # Build the final list of sentences, in order of sentence_id
     sentences = []
@@ -125,8 +130,7 @@ def split_with_seed(sentences, seed):
     shuffled = list(sentences)
 
     # Shuffle with the given seed so the result is always the same
-    random.seed(seed)
-    random.shuffle(shuffled)
+    random.Random(seed).shuffle(shuffled)
 
     total = len(shuffled)
     train_end = int(total * TRAIN_RATIO)
